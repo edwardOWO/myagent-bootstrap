@@ -40,6 +40,12 @@ SKILLS=(
     "computer-use"
     # Research
     "web-search"
+    # Google Workspace (gog)
+    "gog"
+    "gog-gmail"
+    "gog-inbox-triage"
+    "gog-meeting-prep"
+    "gog-save-attachments"
     # Utilities
     "goal-craft"
     "skill-creator"
@@ -67,6 +73,30 @@ for slug in "${SKILLS[@]}"; do
     fi
 done
 
+# Install gog CLI from npm (external dependency)
+echo ""
+echo "=== Installing External Dependencies ==="
+
+# Check if gog CLI is already installed
+if command -v gog &> /dev/null; then
+    echo "  [SKIP] gog CLI — already installed ($(gog --version 2>/dev/null || echo 'unknown version'))"
+else
+    echo "  [INSTALL] gog CLI via bun..."
+    if bun install -g @autonia/gog 2>&1; then
+        echo "  [OK] gog CLI installed successfully"
+        # Verify PATH
+        export PATH="$HOME/.bun/bin:$PATH"
+        if command -v gog &> /dev/null; then
+            echo "  [OK] gog available at: $(which gog)"
+        else
+            echo "  [WARN] gog installed but not in PATH. Add ~/.bun/bin to PATH"
+        fi
+    else
+        echo "  [FAIL] gog CLI installation failed"
+        FAILED=$((FAILED + 1))
+    fi
+fi
+
 echo ""
 echo "=== Skill Installation Complete ==="
 echo "  Installed: $INSTALLED"
@@ -75,7 +105,7 @@ echo "  Failed:    $FAILED"
 
 if [ "$FAILED" -gt 0 ]; then
     echo ""
-    echo "Some skills failed to install. Check the output above."
+    echo "Some installations failed. Check the output above."
     exit 1
 fi
 
