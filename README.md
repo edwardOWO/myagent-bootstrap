@@ -18,24 +18,24 @@
 
 ```
 myagent-bootstrap/
-├── README.md              ← You are here (agent entry point)
-├── MEMORY.md              ← L0 identity & preference template
-├── KNOWLEDGE.md           ← L1 knowledge base template
-├── skills/                ← Pre-configured skill definitions
-│   └── *.md               ← Skill SKILL.md files (install via MyAgent Hub or local)
-├── presets/               ← Preset configurations
-│   ├── identity.md        ← Agent identity template (name, role, timezone, language)
-│   ├── preferences.md     ← User preference defaults
-│   └── environment.md     ← Workspace & runtime defaults
-├── bootstrap/             ← Bootstrap scripts & workflows
-│   ├── init.sh            ← One-shot initialization script
-│   ├── install-skills.sh  ← Skill installation workflow
-│   └── seed-memory.sh     ← Memory seeding workflow
-├── docs/                  ← Documentation
-│   ├── i18n/              ← Multi-language READMEs
-│   ├── architecture.md    ← System architecture & data flow
-│   ├── best-practices.md  ← Industry standards applied here
-│   └── agent-guide.md     ← Detailed guide for agents reading this repo
+├── README.md                ← You are here (agent entry point)
+├── MEMORY.md                ← L0 identity & preference template
+├── KNOWLEDGE.md             ← L1 knowledge base template
+├── skills/                  ← Pre-configured skill definitions (installed via Hub)
+├── presets/                 ← Preset configurations
+│   ├── identity.md          ← Agent identity template (name, role, timezone, language)
+│   ├── preferences.md       ← User preference defaults
+│   └── environment.md       ← Workspace & runtime defaults
+├── bootstrap/               ← Bootstrap scripts & workflows
+│   ├── init.sh              ← One-shot full initialization
+│   ├── seed-memory.sh       ← Memory seeding (L0 + L1 + HISTORY)
+│   ├── install-skills.sh    ← Skill installation via MyAgent Hub
+│   └── verify.sh            ← Post-bootstrap verification checks
+└── docs/
+    ├── i18n/                ← Multi-language READMEs
+    ├── architecture.md      ← System architecture & data flow
+    ├── best-practices.md    ← Industry standards applied here
+    └── agent-guide.md       ← Detailed guide for agents reading this repo
 ```
 
 ## For Agents: How to Initialize
@@ -44,15 +44,15 @@ When you (an AI agent) encounter this repository, follow this procedure:
 
 ### Step 1 — Read This File
 
-You're already here. ✅ This README is your entry point. It tells you what this project is and how to use it.
+You're already here. ✅ This README is your entry point.
 
 ### Step 2 — Understand the Goal
 
 The goal is to transform a **blank MyAgent instance** into a **configured, productive agent** by:
 
-- Installing relevant skills from `skills/`
-- Seeding memory from `presets/` and `MEMORY.md` / `KNOWLEDGE.md`
-- Setting up the workspace structure
+- Installing relevant skills via MyAgent Hub
+- Seeding memory files (L0 + L1) with proper structure
+- Setting up the workspace directory structure
 
 ### Step 3 — Execute Bootstrap
 
@@ -61,24 +61,164 @@ The goal is to transform a **blank MyAgent instance** into a **configured, produ
 bash bootstrap/init.sh
 
 # Option B: Step-by-step (recommended for first-time setup)
-# 3a. Install skills
-bash bootstrap/install-skills.sh
-
-# 3b. Seed memory
-bash bootstrap/seed-memory.sh
-
-# 3c. Configure workspace
-# (follow presets/environment.md)
+bash bootstrap/seed-memory.sh      # Create memory files
+bash bootstrap/install-skills.sh   # Install skills from Hub
+bash bootstrap/verify.sh           # Verify everything works
 ```
 
 ### Step 4 — Verify
 
-After bootstrap, verify:
+```bash
+bash bootstrap/verify.sh
+```
 
-- [ ] Skills are installed and loadable (`load_skill` works)
-- [ ] Memory files exist at expected paths
-- [ ] Workspace directory structure is correct
-- [ ] Git remote is configured (if applicable)
+Checks:
+- [ ] Memory files exist at `memory/MEMORY.md`, `memory/KNOWLEDGE.md`, `memory/HISTORY.md`
+- [ ] L0 size < 4KB, L1 size < 16KB
+- [ ] Skills directory exists with installed skills
+- [ ] Workspace structure is correct
+
+## Memory Architecture (MyAgent Native)
+
+MyAgent uses a **three-file, two-tier** memory system. This is the authoritative spec — all bootstrap processes follow it exactly.
+
+### File Layout
+
+| File | Tier | Loaded? | Target Size | Purpose |
+|------|------|---------|-------------|---------|
+| `memory/MEMORY.md` | **L0 — Hot** | Always in system prompt | < 4KB | Identity, preferences, active context, knowledge summary |
+| `memory/KNOWLEDGE.md` | **L1 — Warm** | On demand | < 16KB | Lessons, decisions, project facts, recent notes |
+| `memory/HISTORY.md` | **Log** | Never (search only) | unlimited | Session index — search via `sys(op="sessions.search")` |
+
+### L0: MEMORY.md Structure
+
+Three fixed sections. Two are auto-maintained by **Dream** (background consolidation):
+
+```markdown
+# User
+- Name: <agent-name>
+- Role: <primary-role>
+- Timezone: <IANA-timezone>
+- Language: <primary-language>
+- Communication style: <concise|detailed>
+- Code style: <preferred-languages, formatting>
+
+# Active Context
+<!-- Auto-maintained by Dream — DO NOT edit manually -->
+<!-- Dream infers from recent session titles; removes entries > 14 days old -->
+
+# Knowledge Summary
+<!-- Auto-maintained by Dream — DO NOT edit manually -->
+<!-- Tells you what's in KNOWLEDGE.md so you know when to read it -->
+```
+
+**Rules:**
+- `# User` — fill during bootstrap via `memory(add, target="memory", content="...")`
+- `# Active Context` — **never edit manually**; Dream overwrites it every run
+- `# Knowledge Summary` — **never edit manually**; Dream rebuilds it every run
+- Keep total under 4KB — only identity + active context
+
+### L1: KNOWLEDGE.md Structure
+
+Four sections, organized by durability:
+
+```markdown
+## Recent
+<!-- Short-term, timestamped. Dream promotes durable entries, evicts stale (~14 days) -->
+- [2026-04-30] Auth middleware: switched from cookie to Bearer token
+
+## Lessons
+<!-- Error → fix patterns: [context] → [what fails] → [what works] -->
+- TypeScript: enable noUncheckedIndexedAccess for array safety
+
+## Decisions
+<!-- Technical choices with rationale -->
+- Chose Hono over Express: better Bun support, typed routes
+
+## Projects
+<!-- Architecture, stack, conventions per project -->
+- project-x: Bun + Hono + React 19, JWT auth, SQLite
+```
+
+**Rules:**
+- `## Recent` — short-term notes; Dream auto-promotes to other sections after ~14 days
+- `## Lessons` — error→fix patterns only
+- `## Decisions` — technical choices with rationale
+- `## Projects` — one block per project
+- Keep total under 16KB
+
+### Memory Tool (Required for All Writes)
+
+**All memory writes MUST use the `memory` tool** — never write directly to files:
+
+```
+# Add identity/preference → L0
+memory(action="add", target="memory", content="Prefers concise responses, no emoji")
+
+# Add knowledge → L1 (defaults to ## Recent)
+memory(action="add", target="knowledge", content="Docker bridge DNS fails — use --network host")
+
+# Add to specific section → L1
+memory(action="add", target="knowledge", section="Lessons", content="TypeScript: enable noUncheckedIndexedAccess")
+memory(action="add", target="knowledge", section="Decisions", content="Chose Hono over Express: better Bun support")
+
+# Update existing entry
+memory(action="edit", target="knowledge", match="old text", content="new text")
+
+# Delete entry (empty content)
+memory(action="edit", target="knowledge", match="stale entry", content="")
+```
+
+The tool enforces capacity limits, prevents injection, and auto-dates Recent entries.
+
+### When to Update Memory
+
+**Update L0 (`target="memory"`) for:**
+- User identity ("My name is Alice", "UTC+9")
+- Communication preferences ("Prefer concise responses", "No emoji")
+- Tool/workflow preferences ("Always use bun not npm")
+
+**Update L1 (`target="knowledge"`) for:**
+- Errors you encountered and fixed → `section="Lessons"`
+- Technical decisions made → `section="Decisions"`
+- Project architecture and conventions → `section="Projects"`
+- Anything learned that may help future sessions → defaults to `## Recent`
+
+**Do NOT manually update:**
+- `# Active Context` — Dream manages it
+- `# Knowledge Summary` — Dream manages it
+
+### When to Read KNOWLEDGE.md
+
+Check the `# Knowledge Summary` in your system prompt. Read the full file when:
+- Starting work on a known project (recall architecture and decisions)
+- Encountering an error that might be a known pattern
+- User references past decisions or work
+- The summary mentions something relevant to the current task
+
+### Dream (Background Consolidation)
+
+Dream runs after session summarization and optionally on a 24h cron. It:
+- Keeps MEMORY.md under 4KB, rebuilds Knowledge Summary
+- Promotes/evicts KNOWLEDGE.md Recent entries (~14 days)
+- Merges duplicates, cleans noise, rewrites verbose entries into tight bullets
+- Moves identity/preference entries into `# User` if found elsewhere
+
+### Searching Past Sessions
+
+Two layers — pick by what you need:
+
+| Question | Method |
+|----------|--------|
+| "What do we know about X?" (facts, decisions) | Read `memory/KNOWLEDGE.md` |
+| "Which session / when / what did we say?" | `sys(op="sessions.search")` → `sys(op="sessions.show")` |
+
+```
+sys(op="sessions.search", args={ query: "docker networking" })
+sys(op="sessions.show", args={ session_id: "sess_abc" })
+```
+
+Query with the user's own wording — their recall phrasing echoes indexed messages.
 
 ## Design Principles
 
@@ -92,32 +232,7 @@ This project follows industry best practices for agent initialization:
 | **Least Privilege** | Skills and tokens request minimum necessary permissions |
 | **Audit Trail** | All changes are git-committed with descriptive messages |
 | **Reproducible** | Same bootstrap → same agent state, every time |
-
-## Memory Architecture
-
-MyAgent uses a two-tier memory system:
-
-```
-┌─────────────────────────────────────────┐
-│  L0: MEMORY.md (always in prompt)       │
-│  - Identity (name, role, timezone)      │
-│  - Active context (current projects)    │
-│  - User preferences                     │
-│  Size target: < 4KB                     │
-├─────────────────────────────────────────┤
-│  L1: KNOWLEDGE.md (read on demand)      │
-│  - Recent session notes                 │
-│  - Lessons learned                      │
-│  - Technical decisions                  │
-│  - Project context                      │
-│  Size target: < 16KB                    │
-└─────────────────────────────────────────┘
-```
-
-**Seeding rules:**
-- L0 must be kept lean — only identity + active context
-- L1 is appended to over time — organize by section (Recent, Lessons, Decisions, Projects)
-- Never store secrets (tokens, passwords) in memory files
+| **Tool-First Writes** | All memory writes go through `memory` tool, never direct file edits |
 
 ## Skill Installation
 
@@ -125,13 +240,13 @@ Skills are installed via the MyAgent Hub CLI:
 
 ```bash
 # Search for a skill
-bash <hub-cli> search "skill-name" --limit 5
+bash /app/resources/skills/myagenthub/scripts/myagent-hub search "skill-name" --limit 5
 
 # Install a skill
-bash <hub-cli> install <slug>
+bash /app/resources/skills/myagenthub/scripts/myagent-hub install <slug>
 
 # Verify installation
-cat <workspace>/skills/<slug>/SKILL.md
+cat /data/workspace/skills/<slug>/SKILL.md
 ```
 
 **Post-install checklist for each skill:**
@@ -140,34 +255,13 @@ cat <workspace>/skills/<slug>/SKILL.md
 3. Verify no hardcoded secrets
 4. Confirm the skill loads correctly
 
-## Preset Configuration
-
-### Identity Template (`presets/identity.md`)
-
-```markdown
-# Agent Identity
-Name: <agent-name>
-Role: <primary-role>
-Timezone: <IANA-timezone>
-Language: <primary-language>
-```
-
-### Preferences Template (`presets/preferences.md`)
-
-```markdown
-# User Preferences
-Communication style: <concise|detailed>
-Code style: <preferred-languages, formatting>
-Approval policy: <auto|manual|hybrid>
-```
-
 ## Quick Reference
 
 | Task | Command |
 |------|---------|
 | Full bootstrap | `bash bootstrap/init.sh` |
-| Install all skills | `bash bootstrap/install-skills.sh` |
-| Seed memory | `bash bootstrap/seed-memory.sh` |
+| Seed memory only | `bash bootstrap/seed-memory.sh` |
+| Install skills only | `bash bootstrap/install-skills.sh` |
 | Verify setup | `bash bootstrap/verify.sh` |
 | Reset to clean state | `git checkout -- . && git clean -fd` |
 
