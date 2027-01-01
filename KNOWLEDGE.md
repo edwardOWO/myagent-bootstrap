@@ -14,8 +14,9 @@
 <!-- Format: - [context] → [what fails] → [what works] -->
 - gogcli auth: hand-created credentials.json from Cloud Console → "要求無效"/invalid client (partial file lacks client_secret) → always use `gog auth setup <email> --personal` Personal-mode flow; user downloads complete client_secret JSON
 - npm @autonia/gog@0.1.0 stub → broken OAuth (no client_secret field) → install real binary from openclaw/gogcli releases (e.g. v0.52.0) to ~/bin/gog
-- env vars for non-interactive agent shells → exports appended to ~/.bashrc bottom never run (file returns early at interactive check) → put exports at TOP of ~/.bashrc, before the `case $- in` guard
+- env vars for non-interactive agent shells → exports appended to ~/.bashrc bottom never run (file returns early at interactive check) → use wrapper script ~/bin/gog that exports password then calls ~/bin/gog.real
 - capture-pane URL extraction → hard-wrapped URLs produce truncated consent URLs → always use `tmux capture-pane -p -J` (join) or `grep -oE 'https://...'`
+- non-interactive bash tool → ~/.bashrc, ~/.profile, ~/.bash_profile all fail to export → wrapper script is the only reliable solution for env vars needed by CLI tools
 
 ## Decisions
 
