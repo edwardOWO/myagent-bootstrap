@@ -43,7 +43,12 @@ SKILLS=(
     "computer-use"
     # Research
     "web-search"
-    # Google Workspace (gwscli)
+    # Google Workspace (gog — primary, gwscli — fallback)
+    "gog"
+    "gog-gmail"
+    "gog-inbox-triage"
+    "gog-meeting-prep"
+    "gog-save-attachments"
     "gwscli"
     # Utilities
     "goal-craft"
@@ -97,19 +102,44 @@ for slug in "${SKILLS[@]}"; do
     fi
 done
 
-# Install gwscli from official Google source (external dependency)
+# Install external dependencies
 echo ""
 echo "=== Installing External Dependencies ==="
 
-# Check if gwscli is already installed
+# --- gog CLI (primary Google Workspace tool) ---
+# Install from openclaw/gogcli releases (Go binary, not the npm stub)
+GOG_VERSION="0.52.0"
+if command -v gog &> /dev/null && gog --version 2>&1 | grep -q "v${GOG_VERSION}"; then
+    echo "  [SKIP] gog — already installed ($(gog --version 2>&1 | head -1))"
+elif command -v gog &> /dev/null; then
+    # Old version or npm stub — replace with official binary
+    echo "  [UPDATE] gog — replacing with official binary v${GOG_VERSION}"
+    mkdir -p "$HOME/bin"
+    if curl -fsSL -o /tmp/gogcli.tar.gz \
+        "https://github.com/openclaw/gogcli/releases/download/v${GOG_VERSION}/gogcli_${GOG_VERSION}_linux_amd64.tar.gz" 2>&1; then
+        tar xzf /tmp/gogcli.tar.gz -C "$HOME/bin" && echo "  [OK] gog v${GOG_VERSION} installed to ~/bin/gog"
+    else
+        echo "  [WARN] gog update failed"
+    fi
+else
+    echo "  [INSTALL] gog v${GOG_VERSION}..."
+    mkdir -p "$HOME/bin"
+    if curl -fsSL -o /tmp/gogcli.tar.gz \
+        "https://github.com/openclaw/gogcli/releases/download/v${GOG_VERSION}/gogcli_${GOG_VERSION}_linux_amd64.tar.gz" 2>&1; then
+        tar xzf /tmp/gogcli.tar.gz -C "$HOME/bin" && echo "  [OK] gog v${GOG_VERSION} installed to ~/bin/gog"
+    else
+        echo "  [FAIL] gog installation failed"
+        FAILED=$((FAILED + 1))
+    fi
+fi
+
+# --- gwscli (fallback / Google official) ---
 if command -v gwscli &> /dev/null; then
     echo "  [SKIP] gwscli — already installed ($(gwscli version 2>/dev/null | head -1 || echo 'unknown version'))"
 else
     echo "  [INSTALL] gwscli..."
-    # Try curl first (official method)
     if curl -fsSL https://dl.google.com/workspace/cli/release/gwscli_install.sh | CLI_INSTALL_DIR="$HOME/.local/bin" bash 2>&1; then
         echo "  [OK] gwscli installed successfully"
-        # Verify PATH
         export PATH="$HOME/.local/bin:$PATH"
         if command -v gwscli &> /dev/null; then
             echo "  [OK] gwscli available at: $(which gwscli)"

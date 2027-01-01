@@ -332,11 +332,14 @@ cat MEMORY_GUIDE.md
 
 See [`MEMORY_GUIDE.md`](MEMORY_GUIDE.md) for detailed instructions and examples.
 
-## Google Workspace Integration (gog Skills)
+## Google Workspace Integration
 
-This repository includes pre-configured skills for Google Workspace integration via the `gog` CLI:
+This repository includes skills for Google Workspace integration via two CLIs:
 
-### Available Skills
+- **gog** (openclaw/gogcli) — **primary** tool. Richer feature set, headless OAuth, broad service coverage.
+- **gwscli** (Google official) — **fallback** / future-proofing. Google's own CLI, may become required by 2027/2/1 policy.
+
+### gog Skills (Primary)
 
 - **gog**: Core CLI guide (authentication, safety rules, common commands)
 - **gog-gmail**: Gmail operations (search, read, send, labels, filters)
@@ -344,7 +347,11 @@ This repository includes pre-configured skills for Google Workspace integration 
 - **gog-meeting-prep**: Meeting preparation (calendar events, attendees, linked files)
 - **gog-save-attachments**: Attachment archival (download from Gmail, upload to Drive)
 
-### OAuth Setup (Headless Environments)
+### gwscli Skill (Fallback)
+
+- **gwscli**: Official Google Workspace CLI — 24 services, headless OAuth via tmux workflow
+
+### OAuth Setup — gog (Headless Environments)
 
 For sandbox/container environments without a local browser, use the two-step OAuth flow:
 
@@ -368,3 +375,28 @@ gog auth list --check --json --no-input
 **Important**: In headless environments, `ERR_CONNECTION_REFUSED` is expected! Just copy the full URL from your browser's address bar.
 
 See [`skills/gog/SKILL.md`](skills/gog/SKILL.md) for complete documentation.
+
+### OAuth Setup — gwscli (Headless Environments)
+
+gwscli uses a PKCE-based loopback flow. In headless environments, run it inside tmux:
+
+```bash
+# Start tmux session
+tmux -L gwscli-auth new-session -d -s auth -x 200 -y 50
+
+# Launch auth login (prints Google consent URL)
+tmux -L gwscli-auth send-keys -t auth \
+  "gwscli auth login gmail --scopes gmail.modify,gmail.send" Enter
+
+# Capture the URL, open in browser, authorize
+tmux -L gwscli-auth capture-pane -t auth -p -J -S -
+
+# Paste callback URL back into tmux
+tmux -L gwscli-auth send-keys -t auth "<full callback URL from user>" Enter
+
+# Verify
+tmux -L gwscli-auth capture-pane -t auth -p -J -S -15
+tmux -L gwscli-auth kill-server
+```
+
+See [`skills/gwscli/SKILL.md`](skills/gwscli/SKILL.md) for complete documentation.
