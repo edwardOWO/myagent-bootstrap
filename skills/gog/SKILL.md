@@ -77,7 +77,58 @@ gog --enable-commands drive.ls,docs.cat --disable-commands drive.delete \
 ## Auth
 
 OAuth setup is partly interactive. An agent can inspect and diagnose it, but a
-human normally completes browser consent:
+human normally completes browser consent.
+
+### Headless / Remote Environment (Two-Step OAuth)
+
+**Use this flow when running in a sandbox, container, or remote server without
+a local browser.** The traditional `gog auth add` expects a local browser to
+handle the OAuth callback, which fails with `ERR_CONNECTION_REFUSED` in
+headless environments.
+
+**Step 1: Generate OAuth URL**
+
+```bash
+gog auth add user@example.com --services gmail --remote --step 1 --no-input
+```
+
+Output:
+```
+OAuth authorization URL (open in browser):
+https://accounts.google.com/o/oauth2/auth?...&redirect_uri=http%3A%2F%2F127.0.0.1%3A43225%2Foauth2%2Fcallback&...
+```
+
+**Step 2: User completes authorization in their browser**
+
+1. Open the URL in a browser on any machine (not the sandbox)
+2. Sign in and authorize
+3. Browser redirects to `http://127.0.0.1:PORT/oauth2/callback?code=...`
+4. **The page will show `ERR_CONNECTION_REFUSED` — this is expected and normal!**
+5. Copy the **full URL from the browser's address bar** (including the `code=...` parameter)
+
+**Step 3: Complete authorization with callback URL**
+
+```bash
+gog auth add user@example.com --services gmail --remote --step 2 \
+  --auth-url "http://127.0.0.1:PORT/oauth2/callback?code=..." --no-input
+```
+
+**Why 127.0.0.1 fails (and why that's OK):**
+
+- The OAuth callback server runs on the **sandbox's** `localhost:PORT`
+- Your browser tries to connect to **your machine's** `localhost:PORT`
+- These are different machines → connection refused
+- **But the `code=...` parameter in the URL is all you need!**
+
+**Step 4: Verify**
+
+```bash
+gog auth list --check --json --no-input
+```
+
+### Standard OAuth (Local Browser Available)
+
+When running on a machine with a browser:
 
 ```bash
 gog auth credentials list
@@ -85,11 +136,24 @@ gog auth add user@example.com --services all-user --force-consent
 gog auth remove user@example.com
 ```
 
+### Scope Management
+
 Default for existing human/user OAuth reauth: preserve broad service access.
 Before reauth, run `gog auth list --check --json --no-input` and inspect the
 account's existing `services`. When replacing an expired or revoked token, do
 not silently reduce scope; prefer `--services all-user --force-consent` unless
 the user explicitly asks for narrower scopes.
+
+**If you get `insufficientPermissions` errors after initial auth:**
+
+```bash
+# Remove and re-authorize with --force-consent to include missing scopes
+gog auth remove user@example.com
+gog auth add user@example.com --services all-user --force-consent
+```
+
+Google may cache previous authorization decisions. The `--force-consent` flag
+forces a fresh consent screen where you can grant additional scopes.
 
 `all-user` excludes Google Ads (`ads`). Google can require passkey enrollment
 before granting the Ads scope, which blocks the whole consent flow, so do not
