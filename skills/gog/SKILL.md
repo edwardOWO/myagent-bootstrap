@@ -43,6 +43,28 @@ gog --readonly --account user@example.com gmail search 'newer_than:7d' --json --
 Prefer `--json --wrap-untrusted` for agent parsing when reading Google content.
 Human hints and progress should stay on stderr; stdout is for data.
 
+## Agent Environment Setup (Critical)
+
+In agent/sandbox environments (non-TTY), `gog` commands fail without these
+settings:
+
+```bash
+# 1. ALWAYS export keyring password before any gog auth command
+export GOG_KEYRING_PASSWORD="<value from ~/.bashrc>"
+
+# 2. ALWAYS use --manual for OAuth (sandbox can't open browser or
+#    receive localhost callbacks)
+gog auth add EMAIL --services SERVICES --force-consent --manual
+
+# 3. ALWAYS use tmux with dedicated socket to prevent disconnection
+tmux -L "gog-auth-$$" new-session -d -s auth -x 200 -y 50
+
+# 4. ALWAYS use -J flag with capture-pane to prevent URL truncation
+tmux -L "$SOCKET" capture-pane -t auth -p -J -S -
+```
+
+For full auth setup instructions, see the `gog-setup` skill.
+
 ## Safety Rules
 
 - Do not print access tokens, refresh tokens, OAuth client secrets, or keyring

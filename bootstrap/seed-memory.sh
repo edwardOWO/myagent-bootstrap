@@ -102,6 +102,8 @@ fi
 
 echo ""
 echo "Next steps:"
-echo "  1. Edit $MEMORY_DIR/MEMORY.md — fill in # User section"
+echo "  1. ⚠ ASK the user for: language, communication style, timezone, code style"
+echo "     — Do NOT assume defaults. Confirm explicitly even if obvious."
+echo "     — Save via memory(add, target=\"memory\", content=\"...\")"
 echo "  2. Use memory tool (action=add) for all future writes"
 echo "  3. Dream will auto-maintain Active Context & Knowledge Summary"

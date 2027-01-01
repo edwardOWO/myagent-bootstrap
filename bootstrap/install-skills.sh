@@ -1,23 +1,35 @@
 #!/usr/bin/env bash
 # install-skills.sh — Install pre-configured skills for MyAgent bootstrap
 # Idempotent: skips already-installed skills.
+#
+# Installation strategy (per skill):
+#   1. Skip if already present in workspace skills/
+#   2. Skip if built-in (available at /app/resources/skills/ via load_skill())
+#   3. Try MyAgent Hub (myagent-hub install <slug>)
+#   4. Fallback: copy from repo's local skills/ directory
+#
+# This ensures skills bundled in the repo (e.g. gog-*) install even
+# when they are not published on the Hub, and built-in skills are
+# recognized without unnecessary installation attempts.
 
 set -euo pipefail
 
-HUB_CLI="/app/resources/skills/myagenthub/scripts/myagent-hub"
-WORKSPACE="${WORKSPACE:-/data/workspace}"
-SKILLS_DIR="$WORKSPACE/skills"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+HUB_CLI="/app/resources/skills/myagenthub/scripts/myagent-hub"
 BUILTIN_SKILLS_DIR="/app/resources/skills"
+WORKSPACE="${WORKSPACE:-/data/workspace}"
+SKILLS_DIR="$WORKSPACE/skills"
+LOCAL_SKILLS_DIR="$REPO_ROOT/skills"
 
 echo "=== MyAgent Skill Installer ==="
 
-# Ensure hub CLI exists
-if [ ! -f "$HUB_CLI" ]; then
-    echo "ERROR: MyAgent Hub CLI not found at $HUB_CLI"
-    echo "Install myagenthub skill first: load_skill('myagenthub')"
-    exit 1
+# Ensure hub CLI exists (warn but don't exit — local fallback may still work)
+HUB_AVAILABLE=false
+if [ -f "$HUB_CLI" ]; then
+    HUB_AVAILABLE=true
+else
+    echo "  [WARN] MyAgent Hub CLI not found at $HUB_CLI — will use local skills only"
 fi
 
 mkdir -p "$SKILLS_DIR"
@@ -43,13 +55,13 @@ SKILLS=(
     "computer-use"
     # Research
     "web-search"
-    # Google Workspace (gog — primary, gwscli — fallback)
+    # Google Workspace (local-only, not on Hub)
     "gog"
+    "gog-setup"
     "gog-gmail"
     "gog-inbox-triage"
     "gog-meeting-prep"
     "gog-save-attachments"
-    "gwscli"
     # Utilities
     "goal-craft"
     "skill-creator"
@@ -59,45 +71,47 @@ SKILLS=(
 
 INSTALLED=0
 SKIPPED=0
+BUILTIN=0
+LOCAL_COPIED=0
 FAILED=0
 
 for slug in "${SKILLS[@]}"; do
+    # Already installed in workspace?
     if [ -d "$SKILLS_DIR/$slug" ]; then
         echo "  [SKIP] $slug — already installed"
         SKIPPED=$((SKIPPED + 1))
         continue
     fi
 
-    echo "  [INSTALL] $slug..."
-    
-    # Try to install from local repo first (for gog skills and bundled skills)
-    if [ -d "$REPO_ROOT/skills/$slug" ]; then
-        # Copy from local repository
-        if cp -r "$REPO_ROOT/skills/$slug" "$SKILLS_DIR/$slug" 2>&1; then
-            echo "    [OK] Installed from local repository"
-            INSTALLED=$((INSTALLED + 1))
-            continue
-        else
-            echo "    [WARN] Local copy failed, trying builtin skills..."
-        fi
-    fi
-    
-    # Try builtin skills (pre-installed in MyAgent platform)
+    # Built-in skill? (available via load_skill(), no install needed)
     if [ -d "$BUILTIN_SKILLS_DIR/$slug" ]; then
-        if cp -r "$BUILTIN_SKILLS_DIR/$slug" "$SKILLS_DIR/$slug" 2>&1; then
-            echo "    [OK] Installed from builtin skills"
+        echo "  [BUILTIN] $slug — available via load_skill('$slug')"
+        BUILTIN=$((BUILTIN + 1))
+        continue
+    fi
+
+    # Try Hub
+    if [ "$HUB_AVAILABLE" = true ]; then
+        echo "  [INSTALL] $slug (via Hub)..."
+        if bash "$HUB_CLI" install "$slug" 2>&1; then
             INSTALLED=$((INSTALLED + 1))
             continue
-        else
-            echo "    [WARN] Builtin copy failed, trying Hub..."
         fi
     fi
-    
-    # Fall back to Hub installation
-    if bash "$HUB_CLI" install "$slug" 2>&1; then
-        INSTALLED=$((INSTALLED + 1))
+
+    # Fallback: local repo skills/
+    if [ -d "$LOCAL_SKILLS_DIR/$slug" ]; then
+        echo "  [COPY] $slug (from repo $LOCAL_SKILLS_DIR/$slug)..."
+        cp -r "$LOCAL_SKILLS_DIR/$slug" "$SKILLS_DIR/$slug"
+        if [ -f "$SKILLS_DIR/$slug/SKILL.md" ]; then
+            echo "  [OK] $slug — installed locally"
+            LOCAL_COPIED=$((LOCAL_COPIED + 1))
+        else
+            echo "  [FAIL] $slug — copied but SKILL.md missing"
+            FAILED=$((FAILED + 1))
+        fi
     else
-        echo "    [FAIL] $slug — installation failed"
+        echo "  [FAIL] $slug — not built-in, not on Hub, not in local skills/"
         FAILED=$((FAILED + 1))
     fi
 done
@@ -128,39 +142,36 @@ else
         "https://github.com/openclaw/gogcli/releases/download/v${GOG_VERSION}/gogcli_${GOG_VERSION}_linux_amd64.tar.gz" 2>&1; then
         tar xzf /tmp/gogcli.tar.gz -C "$HOME/bin" && echo "  [OK] gog v${GOG_VERSION} installed to ~/bin/gog"
     else
-        echo "  [FAIL] gog installation failed"
-        FAILED=$((FAILED + 1))
+        echo "  [WARN] gog installation failed (non-critical)"
     fi
 fi
 
-# --- gwscli (fallback / Google official) ---
-if command -v gwscli &> /dev/null; then
-    echo "  [SKIP] gwscli — already installed ($(gwscli version 2>/dev/null | head -1 || echo 'unknown version'))"
+# --- GOG_KEYRING_PASSWORD for keyring access ---
+# gog requires GOG_KEYRING_PASSWORD for all auth commands in non-TTY (agent) environments.
+# Persist to .bashrc if not already set.
+GOG_KEYRING_PASS="myagent-gog-2026"
+if grep -q "GOG_KEYRING_PASSWORD" "$HOME/.bashrc" 2>/dev/null; then
+    echo "  [SKIP] GOG_KEYRING_PASSWORD — already in ~/.bashrc"
 else
-    echo "  [INSTALL] gwscli..."
-    if curl -fsSL https://dl.google.com/workspace/cli/release/gwscli_install.sh | CLI_INSTALL_DIR="$HOME/.local/bin" bash 2>&1; then
-        echo "  [OK] gwscli installed successfully"
-        export PATH="$HOME/.local/bin:$PATH"
-        if command -v gwscli &> /dev/null; then
-            echo "  [OK] gwscli available at: $(which gwscli)"
-        else
-            echo "  [WARN] gwscli installed but not in PATH. Add ~/.local/bin to PATH"
-        fi
-    else
-        echo "  [FAIL] gwscli installation failed"
-        FAILED=$((FAILED + 1))
-    fi
+    echo "" >> "$HOME/.bashrc"
+    echo "export GOG_KEYRING_PASSWORD=\"$GOG_KEYRING_PASS\"" >> "$HOME/.bashrc"
+    export GOG_KEYRING_PASSWORD="$GOG_KEYRING_PASS"
+    echo "  [OK] GOG_KEYRING_PASSWORD added to ~/.bashrc"
 fi
+# Also export for current session
+export GOG_KEYRING_PASSWORD="$GOG_KEYRING_PASS"
 
 echo ""
 echo "=== Skill Installation Complete ==="
-echo "  Installed: $INSTALLED"
-echo "  Skipped:   $SKIPPED (already present)"
-echo "  Failed:    $FAILED"
+echo "  Installed (Hub):    $INSTALLED"
+echo "  Built-in:           $BUILTIN (via load_skill())"
+echo "  Copied  (local):    $LOCAL_COPIED"
+echo "  Skipped:            $SKIPPED (already present)"
+echo "  Failed:             $FAILED"
 
 if [ "$FAILED" -gt 0 ]; then
     echo ""
-    echo "Some installations failed. Check the output above."
+    echo "Some skills failed to install. Check the output above."
     exit 1
 fi
 

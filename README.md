@@ -74,7 +74,28 @@ bash bootstrap/install-skills.sh   # Install skills from Hub
 bash bootstrap/verify.sh           # Verify everything works
 ```
 
-### Step 4 — Verify
+### Step 4 — Fill in Identity (ask the user)
+
+After memory and skills are set up, the agent **must ask the user** to fill in
+their identity preferences before saving to `memory/MEMORY.md` (L0).
+
+Use the `ask` tool (or equivalent) to collect:
+
+| Field | Example | Why it matters |
+|-------|---------|----------------|
+| **Language** | 繁體中文, English, 日本語, bilingual | Determines response language for ALL future sessions |
+| **Communication style** | concise, detailed, casual | Sets response length and tone |
+| **Timezone** | Asia/Taipei, America/New_York | Correct time display in outputs |
+| **Code style** | Bun/TypeScript, npm/JavaScript | Guides code generation |
+| **Name** | MyAgent | Agent identity (can keep default) |
+
+**Do NOT assume defaults.** Always ask first, even if the user's message
+language suggests a preference — confirm explicitly.
+
+Save answers via `memory(add, target="memory", content="...")` — never write
+directly to files.
+
+### Step 5 — Verify
 
 ```bash
 bash bootstrap/verify.sh

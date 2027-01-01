@@ -1,25 +1,20 @@
 # User
 
-## Personal Information
-- **Name**: [Your name]
-- **Preferred pronouns**: [he/him/she/her/they/them]
-- **Timezone**: [Your timezone, e.g. Asia/Taipei, America/New_York]
-- **Location**: [City, Country - optional]
+<!-- ⚠ AGENT: DO NOT assume defaults. Ask the user first, then fill in via
+     memory(add, target="memory", content="..."). Save to this file only
+     as a fallback — the memory tool is the primary write path. -->
 
-## Technical Background
-- **Primary language**: [e.g. Python, JavaScript, Go]
-- **Experience level**: [Beginner/Intermediate/Advanced]
-- **GitHub**: [your-github-username] (optional)
+## Personal Information
+- **Name**: [ASK USER]
+- **Timezone**: [ASK USER — e.g. Asia/Taipei, America/New_York]
 
 ## Communication Preferences
-- **Language**: [Traditional Chinese / English / Bilingual]
-- **Style**: [Direct and concise / Detailed explanations / Casual]
-- **Format**: [Bullet points / Paragraphs / Code examples]
+- **Language**: [ASK USER — e.g. zh-TW, en, ja, bilingual]
+- **Style**: [ASK USER — concise | detailed | casual]
+- **Code style**: [ASK USER — e.g. Bun/TypeScript, npm/JavaScript]
 
 ## Working Style
 - **Decision making**: [Prefers options presented before action / Wants direct recommendations]
-- **Feedback**: [Likes detailed explanations / Prefers quick answers]
-- **Code review**: [Wants detailed comments / Prefers minimal changes]
 
 # Active Context
 
