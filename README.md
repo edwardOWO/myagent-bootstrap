@@ -21,7 +21,15 @@ myagent-bootstrap/
 ├── README.md                ← You are here (agent entry point)
 ├── MEMORY.md                ← L0 identity & preference template
 ├── KNOWLEDGE.md             ← L1 knowledge base template
+├── MEMORY.template.md       ← Blank template for new users (L0)
+├── KNOWLEDGE.template.md    ← Blank template for new users (L1)
+├── MEMORY_GUIDE.md          ← Complete initialization guide
 ├── skills/                  ← Pre-configured skill definitions (installed via Hub)
+│   ├── gog/                 ← Google CLI core (auth, safety, commands)
+│   ├── gog-gmail/           ← Gmail operations
+│   ├── gog-inbox-triage/    ← Inbox triage workflow
+│   ├── gog-meeting-prep/    ← Meeting preparation
+│   └── gog-save-attachments/← Attachment archival
 ├── presets/                 ← Preset configurations
 │   ├── identity.md          ← Agent identity template (name, role, timezone, language)
 │   ├── preferences.md       ← User preference defaults
@@ -281,3 +289,82 @@ MIT — see LICENSE file for details.
 ---
 
 *This README serves as the primary documentation for both human operators and AI agents. Keep it updated as the bootstrap process evolves.*
+## Memory Templates for New Users
+
+If you're setting up MyAgent for the first time, use the template files:
+
+### Quick Start
+
+```bash
+# 1. Copy templates to your workspace
+cp MEMORY.template.md memory/MEMORY.md
+cp KNOWLEDGE.template.md memory/KNOWLEDGE.md
+
+# 2. Edit and fill in your information
+vim memory/MEMORY.md
+vim memory/KNOWLEDGE.md
+
+# 3. Or read the complete guide
+cat MEMORY_GUIDE.md
+```
+
+### Template Files
+
+| File | Purpose | Size Limit |
+|------|---------|------------|
+| `MEMORY.template.md` | User identity, preferences, active context (L0) | < 4KB |
+| `KNOWLEDGE.template.md` | Lessons, decisions, project notes (L1) | < 16KB |
+| `MEMORY_GUIDE.md` | Complete initialization guide with examples | - |
+
+### What to Store
+
+**MEMORY.md (L0 - Always loaded)**:
+- ✅ Your name, timezone, language preferences
+- ✅ Communication style and working preferences
+- ✅ Current active projects
+- ✅ Code style and Git workflow preferences
+
+**KNOWLEDGE.md (L1 - Loaded on demand)**:
+- ✅ Lessons learned from errors
+- ✅ Important architectural decisions
+- ✅ Project-specific notes and context
+- ✅ Common commands and troubleshooting
+
+See [`MEMORY_GUIDE.md`](MEMORY_GUIDE.md) for detailed instructions and examples.
+
+## Google Workspace Integration (gog Skills)
+
+This repository includes pre-configured skills for Google Workspace integration via the `gog` CLI:
+
+### Available Skills
+
+- **gog**: Core CLI guide (authentication, safety rules, common commands)
+- **gog-gmail**: Gmail operations (search, read, send, labels, filters)
+- **gog-inbox-triage**: Inbox triage workflow (prioritize, categorize, draft replies)
+- **gog-meeting-prep**: Meeting preparation (calendar events, attendees, linked files)
+- **gog-save-attachments**: Attachment archival (download from Gmail, upload to Drive)
+
+### OAuth Setup (Headless Environments)
+
+For sandbox/container environments without a local browser, use the two-step OAuth flow:
+
+```bash
+# Step 1: Generate OAuth URL
+gog auth add user@example.com --services gmail --remote --step 1 --no-input
+
+# Step 2: Complete authorization in your browser
+# - Open the URL in your browser
+# - Sign in and authorize
+# - Copy the callback URL (even if it shows ERR_CONNECTION_REFUSED)
+
+# Step 3: Complete with callback URL
+gog auth add user@example.com --services gmail --remote --step 2 \
+  --auth-url "http://127.0.0.1:PORT/oauth2/callback?code=..." --no-input
+
+# Step 4: Verify
+gog auth list --check --json --no-input
+```
+
+**Important**: In headless environments, `ERR_CONNECTION_REFUSED` is expected! Just copy the full URL from your browser's address bar.
+
+See [`skills/gog/SKILL.md`](skills/gog/SKILL.md) for complete documentation.
