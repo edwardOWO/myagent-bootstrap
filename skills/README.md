@@ -1,6 +1,6 @@
-# Google Workspace Skills
+# Skills
 
-整合 Google Workspace 服務（Gmail、Calendar、Drive、Docs、Sheets、Chat、Tasks 等）。
+MyAgent 預配置 skill 集合：Google Workspace 整合、S3 儲存服務等。
 
 ## 工具選擇
 
@@ -8,19 +8,7 @@
 |-----|------|------|---------|
 | **gog** | ✅ 主要工具 | [openclaw/gogcli](https://github.com/openclaw/gogcli) | GitHub release（Go 靜態二進位） |
 | **gwscli** | ⚠️ 備用 | [Google 官方](https://developers.google.com/workspace/guides/workspace-cli) | 官方安裝腳本 |
-
-### 為什麼 gog 是主要工具？
-
-- **Headless OAuth 完整支援**：`--remote --step 1/2` 兩步驟流程，完美支援 sandbox/容器環境
-- **服務覆蓋廣**：Gmail、Calendar、Drive、Docs、Sheets、Slides、Tasks、Contacts、Chat、Classroom、Forms、Meet、App Script
-- **開源且活躍**：MIT 授權，社群維護，即使原開發者停止也能 fork
-- **使用簡單**：單一二進位檔，不依賴系統 keyring（用 `GOG_KEYRING_PASSWORD` 環境變數即可）
-
-### 為什麼保留 gwscli？
-
-- **Google 官方**：2027/2/1 起，Google Workspace AI Tools Addendum 可能要求 AI Agent 使用官方工具
-- **作為 fallback**：如果 gog 未來被限制，gwscli 是官方替代品
-- **24 個服務**：比 gog 多一些服務（如 Classroom 整合）
+| **aws cli** | ✅ S3 操作 | [AWS CLI](https://aws.amazon.com/cli/) | `pip install awscli` |
 
 ## Skills
 
@@ -32,6 +20,7 @@
 | [`gog-meeting-prep/`](gog-meeting-prep/SKILL.md) | 會議準備（行事曆事件、與會者、相關檔案） |
 | [`gog-save-attachments/`](gog-save-attachments/SKILL.md) | 附件存檔（從 Gmail 下載，上傳到 Drive） |
 | [`gwscli/`](gwscli/SKILL.md) | gwscli 完整指南：auth、headless 安全、常用指令 |
+| [`s3/`](s3/SKILL.md) | S3 物件儲存操作（TWCC COS、AWS S3、MinIO、R2） |
 
 ## 快速開始
 
@@ -85,6 +74,38 @@ tmux new-session -d -s gwscli 'gwscli auth login'
 gwscli gmail search_threads --query="is:unread" --max 10
 gwscli drive list_recent_files
 gwscli calendar list_events --today
+```
+
+### s3
+
+```bash
+# 安裝 AWS CLI
+pip install awscli
+
+# 設定憑證 (~/.aws/credentials)
+mkdir -p ~/.aws
+cat > ~/.aws/credentials <<EOF
+[default]
+aws_access_key_id = YOUR_ACCESS_KEY
+aws_secret_access_key = YOUR_SECRET_KEY
+EOF
+
+# 設定 endpoint（TWCC COS 預設）
+cat > ~/.aws/config <<EOF
+[default]
+region = us-east-1
+output = json
+s3 =
+    addressing_style = path
+    endpoint_url = https://cos.twcc.ai
+EOF
+
+# 常用指令
+bash skills/s3/scripts/s3.sh ls-buckets
+bash skills/s3/scripts/s3.sh ls my-bucket/prefix/
+bash skills/s3/scripts/s3.sh upload ./file.txt s3://bucket/path/file.txt
+bash skills/s3/scripts/s3.sh download s3://bucket/file.txt ./file.txt
+bash skills/s3/scripts/s3.sh url s3://bucket/file.txt --expire 3600
 ```
 
 ## 安全原則
@@ -151,3 +172,5 @@ export PATH="$HOME/bin:$HOME/.local/bin:$PATH"
 - [Google Workspace CLI 官方文件](https://developers.google.com/workspace/guides/workspace-cli)
 - [Google Cloud Console](https://console.cloud.google.com/)
 - [OAuth 2.0 設定指南](https://developers.google.com/workspace/guides/configure-oauth-consent)
+- [AWS CLI](https://aws.amazon.com/cli/)
+- [TWCC COS](https://cos.twcc.ai)
