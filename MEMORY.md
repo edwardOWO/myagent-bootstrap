@@ -12,6 +12,7 @@
 
 <!-- Auto-maintained by Dream — do not edit manually -->
 <!-- Dream infers from recent session titles; entries older than 14 days are removed -->
+<!-- Gmail/GCAuth tasks: read KNOWLEDGE.md Decisions (Generic new-account playbook) + load gog skill -->
 
 # Knowledge Summary
 

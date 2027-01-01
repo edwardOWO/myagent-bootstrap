@@ -79,38 +79,112 @@ gog --enable-commands drive.ls,docs.cat --disable-commands drive.delete \
 OAuth setup is partly interactive. An agent can inspect and diagnose it, but a
 human normally completes browser consent.
 
-### Headless / Remote Environment (Two-Step OAuth)
+**Before any auth flow, verify the toolchain is the real gogcli.** The npm stub
+`@autonia/gog` (v0.1.x) is broken: its `credentials.json` contains only a
+`client_id` without `client_secret`, so every OAuth attempt dies with
+`invalid: client` / "要求無效". The real CLI is `openclaw/gogcli` (Go binary):
+
+```bash
+# Check: real gogcli reports a semver version like v0.52.0; the stub reports 0.1.0
+gog --version
+# If it's the stub or missing, install the real binary:
+curl -sL -o /tmp/gogcli.tar.gz \
+  "https://github.com/openclaw/gogcli/releases/download/v0.52.0/gogcli_0.52.0_linux_amd64.tar.gz"
+mkdir -p ~/bin && tar xzf /tmp/gogcli.tar.gz -C ~/bin   # yields ~/bin/gog
+# Then ensure ~/bin is on PATH
+```
+
+**The file keyring needs `GOG_KEYRING_PASSWORD` in every non-interactive
+shell.** Agent workspaces run non-interactive bash where `~/.bashrc` returns
+early at the interactive check — exports appended to the bottom of `.bashrc`
+never run. Put them at the **top** of `~/.bashrc` (before the `case $- in`
+guard):
+
+```bash
+# Top of ~/.bashrc, line 1-2:
+export GOG_KEYRING_PASSWORD="<persistent value>"
+export PATH="$HOME/bin:$HOME/.bun/bin:$PATH"
+```
+
+### First-Time Auth: Personal Mode (Recommended)
+
+For a brand-new setup with no OAuth client yet, use Google's Personal mode
+setup, which creates a valid Desktop-app client with the correct secret
+in one pass (never hand-roll a credentials.json from the Cloud Console —
+partial files lack `client_secret`):
+
+```bash
+# 1. Print the setup guide incl. Personal mode URL:
+gog auth setup user@example.com --personal
+#    → personal_url: https://console.cloud.google.com/auth/overview/personal?...&clientType=desktop&isAgent=true
+```
+
+Then the human:
+
+1. Signs in to the browser as the target Google account (or uses a private
+   window — Personal mode binds to the active account).
+2. Opens the `personal_url`, keeps **Desktop app** + "Use this client for an
+   AI-powered agent", clicks Continue.
+3. Clicks **Download JSON** in the "OAuth client created" dialog (the secret
+   cannot be shown again). The file lands in `~/Downloads/` as
+   `client_secret_<number>-<hash>.apps.googleusercontent.com.json`.
+
+The agent then completes store-and-authorize in one step. If the file was
+uploaded to the workspace (e.g. `upload/<id>/client_secret_*.json`), pass it
+directly:
+
+```bash
+gog auth setup user@example.com --personal --services gmail \
+  --credentials upload/<id>/client_secret_<...>.json --login
+```
+
+`--login` is interactive (opens a browser); in a headless sandbox skip it and
+run the manual loopback flow below instead, after storing the credentials:
+
+```bash
+gog auth credentials set /path/to/client_secret_*.json
+```
+
+### Headless / Remote Environment (Manual Loopback OAuth)
 
 **Use this flow when running in a sandbox, container, or remote server without
-a local browser.** The traditional `gog auth add` expects a local browser to
-handle the OAuth callback, which fails with `ERR_CONNECTION_REFUSED` in
-headless environments.
-
-**Step 1: Generate OAuth URL**
-
-```bash
-gog auth add user@example.com --services gmail --remote --step 1 --no-input
-```
-
-Output:
-```
-OAuth authorization URL (open in browser):
-https://accounts.google.com/o/oauth2/auth?...&redirect_uri=http%3A%2F%2F127.0.0.1%3A43225%2Foauth2%2Fcallback&...
-```
-
-**Step 2: User completes authorization in their browser**
-
-1. Open the URL in a browser on any machine (not the sandbox)
-2. Sign in and authorize
-3. Browser redirects to `http://127.0.0.1:PORT/oauth2/callback?code=...`
-4. **The page will show `ERR_CONNECTION_REFUSED` — this is expected and normal!**
-5. Copy the **full URL from the browser's address bar** (including the `code=...` parameter)
-
-**Step 3: Complete authorization with callback URL**
+a local browser.** Run the auth command inside a detached tmux session so the
+paste prompt survives command boundaries, capture the URL with `-J` (mandatory —
+plain capture-pane hard-wraps the URL and a truncated consent URL fails as
+"Invalid OAuth Request"), have the human authorize, then feed back the
+callback URL they copied from the browser address bar:
 
 ```bash
-gog auth add user@example.com --services gmail --remote --step 2 \
-  --auth-url "http://127.0.0.1:PORT/oauth2/callback?code=..." --no-input
+export GOG_KEYRING_PASSWORD="<value>"   # same as the persistent one
+tmux -L gog new-session -d -s auth -x 200 -y 50
+tmux -L gog send-keys -t auth \
+  "gog auth add user@example.com --services gmail --manual --timeout 15m" Enter
+sleep 6
+tmux -L gog capture-pane -t auth -p -J -S - \
+  | grep -oE 'https://accounts\.google\.com[^ ]+' | tail -1
+```
+
+Give the user the URL. After they authorize, the browser redirects to
+`http://127.0.0.1:PORT/oauth2/callback?code=...` and shows
+`ERR_CONNECTION_REFUSED` — **this is expected**; the `code=...` in the URL is
+all that matters. The user copies the full address-bar URL and pastes it back.
+Send it into the same tmux session:
+
+```bash
+tmux -L gog send-keys -t auth "<full callback URL from user>" Enter
+sleep 5
+tmux -L gog capture-pane -t auth -p -J -S -15   # confirm: email/services/client
+tmux -L gog kill-server
+```
+
+Alternative non-interactive variants (no tmux): `--remote --step 1` prints the
+URL, `--remote --step 2 --auth-url "<callback URL>"` exchanges the code.
+
+**Verify**
+
+```bash
+gog auth doctor --check --json --no-input
+gog gmail search "newer_than:1d" --max 1 --plain
 ```
 
 **Why 127.0.0.1 fails (and why that's OK):**
@@ -119,12 +193,6 @@ gog auth add user@example.com --services gmail --remote --step 2 \
 - Your browser tries to connect to **your machine's** `localhost:PORT`
 - These are different machines → connection refused
 - **But the `code=...` parameter in the URL is all you need!**
-
-**Step 4: Verify**
-
-```bash
-gog auth list --check --json --no-input
-```
 
 ### Standard OAuth (Local Browser Available)
 
