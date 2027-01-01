@@ -63,6 +63,8 @@ SKILLS=(
     "gog-meeting-prep"
     "gog-save-attachments"
     # Utilities
+    # Storage
+    "s3"
     "goal-craft"
     "skill-creator"
     "agent-creator"
@@ -178,3 +180,11 @@ fi
 echo ""
 echo "Installed skills:"
 ls -1 "$SKILLS_DIR" 2>/dev/null || echo "  (none)"
+# --- S3 Setup (optional interactive configuration) ---
+if [ -d "$SKILLS_DIR/s3" ]; then
+    echo ""
+    echo "=== S3 Storage Configuration ==="
+    echo "  [INFO] S3 skill installed."
+    echo "  [INFO] Run 'bash $SKILLS_DIR/s3/scripts/s3.sh setup' to configure S3 credentials."
+    echo "  [INFO] Or run 'bash $SKILLS_DIR/s3/scripts/s3.sh test' to verify existing setup."
+fi

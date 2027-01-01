@@ -11,6 +11,27 @@ description: >
 
 # AWS S3 Operations
 
+## Quick Setup
+
+Run the interactive setup wizard to configure credentials and endpoint:
+
+```bash
+bash <skill_dir>/scripts/s3.sh setup
+```
+
+The wizard will:
+1. Install AWS CLI if not present
+2. Prompt for access key and secret key
+3. Let you select your S3 provider (TWCC COS, AWS S3, MinIO, R2, or custom)
+4. Ask for region
+5. Test the connection
+
+Or test an existing configuration:
+
+```bash
+bash <skill_dir>/scripts/s3.sh test
+```
+
 ## Prerequisites
 
 Credentials are configured in `~/.aws/credentials`:
