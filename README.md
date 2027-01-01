@@ -2,6 +2,10 @@
 
 > Agent initialization kit — bootstrap MyAgent instances with memory, skills, and preset configuration following industry best practices.
 
+**Language / 語言 / 言語:** [English](README.md) | [繁體中文](docs/i18n/README.zh-TW.md) | [日本語](docs/i18n/README.ja.md)
+
+---
+
 ## What Is This?
 
 `myagent-bootstrap` is a structured project that provides **pre-configured skills, memory seeds, and initialization workflows** for MyAgent instances. When a new MyAgent agent starts up (or needs to be re-initialized), it reads this repository to understand:
@@ -27,10 +31,11 @@ myagent-bootstrap/
 │   ├── init.sh            ← One-shot initialization script
 │   ├── install-skills.sh  ← Skill installation workflow
 │   └── seed-memory.sh     ← Memory seeding workflow
-└── docs/                  ← Documentation
-    ├── architecture.md    ← System architecture & data flow
-    ├── best-practices.md  ← Industry standards applied here
-    └── agent-guide.md     ← Detailed guide for agents reading this repo
+├── docs/                  ← Documentation
+│   ├── i18n/              ← Multi-language READMEs
+│   ├── architecture.md    ← System architecture & data flow
+│   ├── best-practices.md  ← Industry standards applied here
+│   └── agent-guide.md     ← Detailed guide for agents reading this repo
 ```
 
 ## For Agents: How to Initialize
