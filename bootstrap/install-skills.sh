@@ -7,6 +7,9 @@ set -euo pipefail
 HUB_CLI="/app/resources/skills/myagenthub/scripts/myagent-hub"
 WORKSPACE="${WORKSPACE:-/data/workspace}"
 SKILLS_DIR="$WORKSPACE/skills"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+BUILTIN_SKILLS_DIR="/app/resources/skills"
 
 echo "=== MyAgent Skill Installer ==="
 
@@ -65,10 +68,35 @@ for slug in "${SKILLS[@]}"; do
     fi
 
     echo "  [INSTALL] $slug..."
+    
+    # Try to install from local repo first (for gog skills and bundled skills)
+    if [ -d "$REPO_ROOT/skills/$slug" ]; then
+        # Copy from local repository
+        if cp -r "$REPO_ROOT/skills/$slug" "$SKILLS_DIR/$slug" 2>&1; then
+            echo "    [OK] Installed from local repository"
+            INSTALLED=$((INSTALLED + 1))
+            continue
+        else
+            echo "    [WARN] Local copy failed, trying builtin skills..."
+        fi
+    fi
+    
+    # Try builtin skills (pre-installed in MyAgent platform)
+    if [ -d "$BUILTIN_SKILLS_DIR/$slug" ]; then
+        if cp -r "$BUILTIN_SKILLS_DIR/$slug" "$SKILLS_DIR/$slug" 2>&1; then
+            echo "    [OK] Installed from builtin skills"
+            INSTALLED=$((INSTALLED + 1))
+            continue
+        else
+            echo "    [WARN] Builtin copy failed, trying Hub..."
+        fi
+    fi
+    
+    # Fall back to Hub installation
     if bash "$HUB_CLI" install "$slug" 2>&1; then
         INSTALLED=$((INSTALLED + 1))
     else
-        echo "  [FAIL] $slug — installation failed"
+        echo "    [FAIL] $slug — installation failed"
         FAILED=$((FAILED + 1))
     fi
 done
