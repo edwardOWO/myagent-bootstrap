@@ -1,0 +1,4 @@
+interface:
+  display_name: "Google Workspace CLI"
+  short_description: "Use gwscli for Gmail, Drive, Docs, Sheets, Calendar, and Chat"
+  default_prompt: "Use gwscli to search Gmail, manage Drive files, edit Docs/Sheets, check Calendar, or send Chat messages."

@@ -43,12 +43,8 @@ SKILLS=(
     "computer-use"
     # Research
     "web-search"
-    # Google Workspace (gog)
-    "gog"
-    "gog-gmail"
-    "gog-inbox-triage"
-    "gog-meeting-prep"
-    "gog-save-attachments"
+    # Google Workspace (gwscli)
+    "gwscli"
     # Utilities
     "goal-craft"
     "skill-creator"
@@ -101,26 +97,27 @@ for slug in "${SKILLS[@]}"; do
     fi
 done
 
-# Install gog CLI from npm (external dependency)
+# Install gwscli from official Google source (external dependency)
 echo ""
 echo "=== Installing External Dependencies ==="
 
-# Check if gog CLI is already installed
-if command -v gog &> /dev/null; then
-    echo "  [SKIP] gog CLI — already installed ($(gog --version 2>/dev/null || echo 'unknown version'))"
+# Check if gwscli is already installed
+if command -v gwscli &> /dev/null; then
+    echo "  [SKIP] gwscli — already installed ($(gwscli version 2>/dev/null | head -1 || echo 'unknown version'))"
 else
-    echo "  [INSTALL] gog CLI via bun..."
-    if bun install -g @autonia/gog 2>&1; then
-        echo "  [OK] gog CLI installed successfully"
+    echo "  [INSTALL] gwscli..."
+    # Try curl first (official method)
+    if curl -fsSL https://dl.google.com/workspace/cli/release/gwscli_install.sh | CLI_INSTALL_DIR="$HOME/.local/bin" bash 2>&1; then
+        echo "  [OK] gwscli installed successfully"
         # Verify PATH
-        export PATH="$HOME/.bun/bin:$PATH"
-        if command -v gog &> /dev/null; then
-            echo "  [OK] gog available at: $(which gog)"
+        export PATH="$HOME/.local/bin:$PATH"
+        if command -v gwscli &> /dev/null; then
+            echo "  [OK] gwscli available at: $(which gwscli)"
         else
-            echo "  [WARN] gog installed but not in PATH. Add ~/.bun/bin to PATH"
+            echo "  [WARN] gwscli installed but not in PATH. Add ~/.local/bin to PATH"
         fi
     else
-        echo "  [FAIL] gog CLI installation failed"
+        echo "  [FAIL] gwscli installation failed"
         FAILED=$((FAILED + 1))
     fi
 fi
