@@ -12,11 +12,11 @@ state before acting.
 ## Fast Path
 
 ```bash
-gog --version
-gog auth list --check --json --no-input
-gog auth doctor --check --json --no-input
-GOG_HELP=agent gog --help
-gog schema --json
+~/bin/gog --version
+~/bin/gog auth list --check --json --no-input
+~/bin/gog auth doctor --check --json --no-input
+GOG_HELP=agent ~/bin/gog --help
+~/bin/gog schema --json
 ```
 
 `GOG_HELP=agent` makes root help emit a compact automation contract and common
@@ -37,7 +37,7 @@ Unmatched object fields are omitted.
 Pick the account explicitly for API work:
 
 ```bash
-gog --readonly --account user@example.com gmail search 'newer_than:7d' --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com gmail search 'newer_than:7d' --json --wrap-untrusted
 ```
 
 Prefer `--json --wrap-untrusted` for agent parsing when reading Google content.
@@ -45,21 +45,43 @@ Human hints and progress should stay on stderr; stdout is for data.
 
 ## Agent Environment Setup (Critical)
 
-In agent/sandbox environments (non-TTY), `gog` commands fail without these
-settings:
+In agent/sandbox environments (non-TTY), `gog` commands fail because
+`GOG_KEYRING_PASSWORD` is not inherited — bash tool runs non-interactive,
+non-login shells that don't source `~/.bashrc`.
+
+### Fix: gog wrapper (already installed)
+
+`~/bin/gog` is a wrapper script that exports `GOG_KEYRING_PASSWORD` and then
+calls `~/bin/gog.real`. **Do NOT manually export the password** — just call
+`~/bin/gog` directly.
 
 ```bash
-# 1. ALWAYS export keyring password before any gog auth command
-export GOG_KEYRING_PASSWORD="<value from ~/.bashrc>"
+# If wrapper is missing, recreate it:
+mv ~/bin/gog ~/bin/gog.real 2>/dev/null
+cat > ~/bin/gog << 'WRAPPER'
+#!/bin/bash
+export GOG_KEYRING_PASSWORD="myagent-gog-2026"
+exec "$HOME/bin/gog.real" "$@"
+WRAPPER
+chmod +x ~/bin/gog
+```
 
-# 2. ALWAYS use --manual for OAuth (sandbox can't open browser or
-#    receive localhost callbacks)
-gog auth add EMAIL --services SERVICES --force-consent --manual
+Verify:
+```bash
+~/bin/gog auth list   # should work without any export
+```
 
-# 3. ALWAYS use tmux with dedicated socket to prevent disconnection
+### OAuth auth (manual mode)
+
+```bash
+# ALWAYS use --manual for OAuth (sandbox can't open browser or
+# receive localhost callbacks)
+~/bin/gog auth add EMAIL --services SERVICES --force-consent --manual
+
+# ALWAYS use tmux with dedicated socket to prevent disconnection
 tmux -L "gog-auth-$$" new-session -d -s auth -x 200 -y 50
 
-# 4. ALWAYS use -J flag with capture-pane to prevent URL truncation
+# ALWAYS use -J flag with capture-pane to prevent URL truncation
 tmux -L "$SOCKET" capture-pane -t auth -p -J -S -
 ```
 
@@ -89,10 +111,10 @@ For full auth setup instructions, see the `gog-setup` skill.
 Runtime command guards:
 
 ```bash
-gog --readonly --enable-commands gmail.search,gmail.get --gmail-no-send \
+~/bin/gog --readonly --enable-commands gmail.search,gmail.get --gmail-no-send \
   --account user@example.com gmail search 'from:example@example.com' --json
 
-gog --enable-commands drive.ls,docs.cat --disable-commands drive.delete \
+~/bin/gog --enable-commands drive.ls,docs.cat --disable-commands drive.delete \
   --account user@example.com drive ls --max 10 --json
 ```
 
@@ -102,13 +124,13 @@ OAuth setup is partly interactive. An agent can inspect and diagnose it, but a
 human normally completes browser consent:
 
 ```bash
-gog auth credentials list
-gog auth add user@example.com --services all-user --force-consent
-gog auth remove user@example.com
+~/bin/gog auth credentials list
+~/bin/gog auth add user@example.com --services all-user --force-consent
+~/bin/gog auth remove user@example.com
 ```
 
 Default for existing human/user OAuth reauth: preserve broad service access.
-Before reauth, run `gog auth list --check --json --no-input` and inspect the
+Before reauth, run `~/bin/gog auth list --check --json --no-input` and inspect the
 account's existing `services`. When replacing an expired or revoked token, do
 not silently reduce scope; prefer `--services all-user --force-consent` unless
 the user explicitly asks for narrower scopes.
@@ -132,7 +154,7 @@ entrypoint after restarting the service:
 
 ```bash
 openclaw agent --agent main --message \
-  'Run: gog auth doctor --check --no-input && gog gmail search "newer_than:1d" --max 1 --json'
+  'Run: ~/bin/gog auth doctor --check --no-input && ~/bin/gog gmail search "newer_than:1d" --max 1 --json'
 ```
 
 If this fails with `keyring.password` while the same `gog auth doctor` works in
@@ -148,7 +170,7 @@ Run the CLI leg in a detached tmux session so it survives command boundaries:
 ```bash
 tmux -L gog-auth new-session -d -s auth -x 200 -y 50
 tmux -L gog-auth send-keys -t auth \
-  "gog auth add user@example.com --services all-user --force-consent --timeout 15m" Enter
+  "~/bin/gog auth add user@example.com --services all-user --force-consent --timeout 15m" Enter
 ```
 
 Capture the consent URL with `-J`:
@@ -197,7 +219,7 @@ environment via the login shell and paste it in without printing it.
 Verify, and require both the account and its scope breadth:
 
 ```bash
-gog auth list --check --json --no-input
+~/bin/gog auth list --check --json --no-input
 ```
 
 Confirm the target account reports valid and retains the expected service list;
@@ -206,15 +228,15 @@ a successful login that silently narrowed scopes is a failed reauth.
 ## Common Reads
 
 ```bash
-gog --readonly --account user@example.com gmail search 'newer_than:3d' --max 10 --json --wrap-untrusted
-gog --readonly --account user@example.com gmail get <messageId> --sanitize-content --json --wrap-untrusted
-gog --readonly --account user@example.com gmail thread get <threadId> --sanitize-content --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com gmail search 'newer_than:3d' --max 10 --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com gmail get <messageId> --sanitize-content --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com gmail thread get <threadId> --sanitize-content --json --wrap-untrusted
 
-gog --readonly --account user@example.com calendar events --today --json --wrap-untrusted
-gog --readonly --account user@example.com drive ls --max 20 --json --wrap-untrusted
-gog --readonly --account user@example.com docs cat <documentId> --json --wrap-untrusted
-gog --readonly --account user@example.com sheets get <spreadsheetId> Sheet1!A1:D20 --json --wrap-untrusted
-gog --readonly --account user@example.com contacts list --max 20 --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com calendar events --today --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com drive ls --max 20 --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com docs cat <documentId> --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com sheets get <spreadsheetId> Sheet1!A1:D20 --json --wrap-untrusted
+~/bin/gog --readonly --account user@example.com contacts list --max 20 --json --wrap-untrusted
 ```
 
 For Gmail body inspection, prefer `--sanitize-content` unless the user
@@ -226,14 +248,14 @@ Before writes, identify the account, object id, and exact mutation. Prefer
 commands that support `--dry-run`, and clean up disposable live-test objects.
 
 ```bash
-gog --account user@example.com docs write <documentId> --append --text '...'
-gog --account user@example.com docs write <documentId> --tab "Data" --markdown --replace --file data.md
-gog --account user@example.com docs update <documentId> --tab "Data" --markdown --file block.md
-gog --account user@example.com docs update <documentId> --tab "Data" --replace-range START:END --text 'replacement'
-gog --account user@example.com docs update <documentId> --tab "Data" --markdown --replace-range START:END --file block.md
-gog --account user@example.com sheets update <spreadsheetId> Sheet1!A1 --values-json '[["hello"]]'
-gog --account user@example.com sheets batch-update <spreadsheetId> --data-json @updates.json
-gog --account user@example.com drive upload ./file.txt --parent <folderId> --json
+~/bin/gog --account user@example.com docs write <documentId> --append --text '...'
+~/bin/gog --account user@example.com docs write <documentId> --tab "Data" --markdown --replace --file data.md
+~/bin/gog --account user@example.com docs update <documentId> --tab "Data" --markdown --file block.md
+~/bin/gog --account user@example.com docs update <documentId> --tab "Data" --replace-range START:END --text 'replacement'
+~/bin/gog --account user@example.com docs update <documentId> --tab "Data" --markdown --replace-range START:END --file block.md
+~/bin/gog --account user@example.com sheets update <spreadsheetId> Sheet1!A1 --values-json '[["hello"]]'
+~/bin/gog --account user@example.com sheets batch-update <spreadsheetId> --data-json @updates.json
+~/bin/gog --account user@example.com drive upload ./file.txt --parent <folderId> --json
 ```
 
 For Google Docs tab work:
@@ -260,8 +282,8 @@ For normal Gmail replies, use the first-class commands instead of rebuilding
 reply MIME through `gmail send`:
 
 ```bash
-gog --account user@example.com gmail reply <messageId> --body-file reply.txt
-gog --account user@example.com gmail reply-all <messageId> --body-file reply.txt \
+~/bin/gog --account user@example.com gmail reply <messageId> --body-file reply.txt
+~/bin/gog --account user@example.com gmail reply-all <messageId> --body-file reply.txt \
   --bcc introducer@example.com --remove former-participant@example.com
 ```
 
@@ -274,9 +296,9 @@ images, and treat `--to`/`--cc`/`--bcc` as additive placement or moves. Use
 Use generated command docs and schema instead of guessing flags:
 
 ```bash
-gog <service> --help
-gog <service> <command> --help
-gog schema <service> <command> --json
+~/bin/gog <service> --help
+~/bin/gog <service> <command> --help
+~/bin/gog schema <service> <command> --json
 ```
 
 Docs:
