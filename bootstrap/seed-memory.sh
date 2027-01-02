@@ -4,6 +4,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE="${WORKSPACE:-/data/workspace}"
 MEMORY_DIR="$WORKSPACE/memory"
 
@@ -83,6 +84,51 @@ HISTEOF
 else
     echo "[LOG] HISTORY.md already exists — skipping (idempotent)"
 fi
+
+# --- Import: merge repo-level memory files into workspace memory ---
+# The repo root MEMORY.md / KNOWLEDGE.md are the durable working copies.
+# Merge them into workspace memory so initialization actually seeds knowledge.
+# Import is idempotent: lines already present are skipped.
+
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+import_lines() {
+    local src="$1" dst="$2" label="$3" imported=0 skipped=0
+    if [ ! -f "$src" ]; then
+        echo "[$label] $src not found — skipping"
+        return 0
+    fi
+    # Import non-empty, non-comment, non-placeholder content lines.
+    # Idempotent: skip lines whose content key (leading whitespace stripped,
+    # first 40 chars) already exists in the destination file.
+    while IFS= read -r line; do
+        # Skip blank lines and HTML comments
+        if [[ -z "${line// }" || "$line" == *"<!--"* ]]; then
+            continue
+        fi
+        # Skip placeholder/template values (e.g. "- Name: (agent name)", "- Name: ")
+        if printf '%s' "$line" | grep -qE '^[[:space:]]*-[[:space:]]*[A-Za-z]+:[[:space:]]*(\(|$)'; then
+            skipped=$((skipped + 1)); continue
+        fi
+        local normalized
+        normalized=$(printf '%s' "$line" | sed 's/^[[:space:]]*//')
+        # Compare whole lines (leading whitespace stripped) — grep -F is
+        # full-line fixed-string matching, so prefixes would never match.
+        if sed 's/^[[:space:]]*//' "$dst" 2>/dev/null | grep -Fxq -- "$normalized"; then
+            skipped=$((skipped + 1)); continue
+        fi
+        echo "$line" >> "$dst"
+        imported=$((imported + 1))
+    done < "$src"
+    echo "[$label] Imported $imported new lines from $src (skipped $skipped duplicates/placeholders)"
+}
+
+# Note: seen set is rebuilt per call (per-file). Comment lines like
+# "Auto-maintained by Dream" are template boilerplate shared by both files,
+# so cross-file comment duplication is acceptable — import only content.
+
+import_lines "$REPO_DIR/MEMORY.md" "$MEMORY_DIR/MEMORY.md" "L0-import"
+import_lines "$REPO_DIR/KNOWLEDGE.md" "$MEMORY_DIR/KNOWLEDGE.md" "L1-import"
 
 # --- Size check ---
 L0_SIZE=$(wc -c < "$MEMORY_DIR/MEMORY.md" 2>/dev/null || echo 0)
