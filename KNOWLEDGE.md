@@ -32,6 +32,12 @@
 - Keyring password (GOG_KEYRING_PASSWORD) is machine-level: persists in ~/.bashrc, shared across accounts, never printed or stored in memory
 - Privacy rule: do not record account emails, client IDs, project IDs, or secrets in memory files — these apply to whoever the current user is
 
+## Preferences
+
+<!-- User working preferences -->
+- 長網址處理：輸出或分享長網址時，一律先用 tinyurl-cli skill 縮短（`bash skills/tinyurl-cli/scripts/shorten.sh <url>`，預設 TinyURL，可選 isgd/vgd），再提供短網址
+- 短網址服务備援順序：tinyurl → isgd → vgd（前者失敗時自動切換）
+
 ## Projects
 
 <!-- Architecture, stack, conventions per project -->
