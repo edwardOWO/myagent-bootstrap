@@ -63,6 +63,7 @@ SKILLS=(
     "gog-meeting-prep"
     "gog-save-attachments"
     # Utilities
+    "tinyurl-cli"
     # Storage
     "s3"
     "goal-craft"
@@ -180,6 +181,12 @@ fi
 echo ""
 echo "Installed skills:"
 ls -1 "$SKILLS_DIR" 2>/dev/null || echo "  (none)"
+# --- tinyurl-cli: ensure script is executable (no external deps — pure curl) ---
+if [ -f "$SKILLS_DIR/tinyurl-cli/scripts/shorten.sh" ]; then
+    chmod +x "$SKILLS_DIR/tinyurl-cli/scripts/shorten.sh"
+    echo "  [OK] tinyurl-cli — shorten.sh made executable"
+fi
+
 # --- S3 Setup (optional interactive configuration) ---
 if [ -d "$SKILLS_DIR/s3" ]; then
     echo ""

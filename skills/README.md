@@ -21,6 +21,7 @@ MyAgent 預配置 skill 集合：Google Workspace 整合、S3 儲存服務等。
 | [`gog-save-attachments/`](gog-save-attachments/SKILL.md) | 附件存檔（從 Gmail 下載，上傳到 Drive） |
 | [`gwscli/`](gwscli/SKILL.md) | gwscli 完整指南：auth、headless 安全、常用指令 |
 | [`s3/`](s3/SKILL.md) | S3 物件儲存操作（TWCC COS、AWS S3、MinIO、R2） |
+| [`tinyurl-cli/`](tinyurl-cli/SKILL.md) | 網址縮短（TinyURL、is.gd、v.gd，免費 API 无需帳號） |
 
 ## 快速開始
 
@@ -106,6 +107,16 @@ bash skills/s3/scripts/s3.sh ls my-bucket/prefix/
 bash skills/s3/scripts/s3.sh upload ./file.txt s3://bucket/path/file.txt
 bash skills/s3/scripts/s3.sh download s3://bucket/file.txt ./file.txt
 bash skills/s3/scripts/s3.sh url s3://bucket/file.txt --expire 3600
+```
+
+### tinyurl-cli
+
+```bash
+# 無需安裝 — 純 curl API 呼叫，無依賴
+# 直接使用
+bash skills/tinyurl-cli/scripts/shorten.sh <url>           # 預設 tinyurl
+bash skills/tinyurl-cli/scripts/shorten.sh <url> isgd      # is.gd
+bash skills/tinyurl-cli/scripts/shorten.sh <url> vgd       # v.gd
 ```
 
 ## 安全原則
